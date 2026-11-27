@@ -58,13 +58,13 @@ inline Int humanPlayers()
 }
 
 /// The logic's test, the same live and in a replay of the game.
-/// Patched for mods (e.g. Contra X Beta 2): mods can add an extra
-/// human-flagged player / observer, which made humanPlayers() > 1 and
-/// hid the Cheats button even in a solo game vs AI. Multiplayer is
-/// still blocked: cheats never apply in a network game.
+/// v2: cheats are allowed whenever you are the only human player,
+/// including a LAN/Internet game vs AI only. They are still refused
+/// whenever another human player is in the game, so a network game
+/// against real people can never take one.
 inline Bool allowedInLogic()
 {
-	return TheGameLogic && !TheGameLogic->isInMultiplayerGame();
+	return TheGameLogic && humanPlayers() <= 1;
 }
 
 /// The menu's test: a game being played (not watched) against the computer.
