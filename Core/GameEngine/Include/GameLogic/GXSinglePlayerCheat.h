@@ -51,6 +51,7 @@ enum Cheat
 	RESET_SPECIAL_POWERS,  ///< every superweapon / General Power cooldown back to ready now
 	TOGGLE_GOD_MODE,       ///< the player's current units and buildings take no damage (indestructible)
 	PROMOTE_SELECTED,      ///< selected units to Heroic (LEVEL_HEROIC, max veterancy)
+	SET_RANK_5,            ///< v4: set the General's rank to 5 stars (Player::setRankLevel, clamped to the game's rank count/limit; grants the rank sciences + purchase points for each rank gained)
 	COUNT
 };
 
