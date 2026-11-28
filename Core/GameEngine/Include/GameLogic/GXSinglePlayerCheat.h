@@ -21,21 +21,36 @@
 // MSG_GX_SINGLE_PLAYER_CHEAT, and the game logic applies it (GameLogicDispatch.cpp): so the cheat is
 // part of the game's record and a replay of the game repeats it. The logic refuses it whenever the
 // game has more than one human player, live or in a replay, so a network game can never take one.
+// v3 (28/11/2026): five more cheats. Toggles are derived from the game state itself, never from a
+// stored flag, so a replay and a loaded save read them the same way: unlimited power is ON while
+// the player's production carries the +100000 cheat bonus (Energy::adjustPower), god mode is ON
+// while any of the player's objects is indestructible (BodyModule::setIndestructible).
 #pragma once
 
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Object.h"
 
 namespace GXSinglePlayerCheat
 {
+/// The cheat power bonus, in kW. No real base reaches this (plants give hundreds), so production
+/// at or above it means the bonus is on.
+const Int kUnlimitedPowerBonus = 100000;
+
 enum Cheat
 {
-	ADD_CASH = 0,          ///< +10000 money
+	ADD_CASH = 0,          ///< +100000 money
 	TOGGLE_INSTANT_BUILD,  ///< every unit, building and upgrade done at once (Player::buildsInstantly)
 	REVEAL_MAP,            ///< the whole map revealed
 	ADD_GENERAL_POINT,     ///< one General's point (science purchase point)
+	TOGGLE_UNLIMITED_POWER, ///< +100000 power production, so Low Power never happens (Energy::adjustPower)
+	UNLOCK_ALL_SCIENCES,   ///< grant every grantable science, so all General's Powers open at once
+	RESET_SPECIAL_POWERS,  ///< every superweapon / General Power cooldown back to ready now
+	TOGGLE_GOD_MODE,       ///< the player's current units and buildings take no damage (indestructible)
+	PROMOTE_SELECTED,      ///< selected units to Heroic (LEVEL_HEROIC, max veterancy)
 	COUNT
 };
 
@@ -72,5 +87,29 @@ inline Bool menuAvailable()
 {
 	return TheGameLogic && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame()
 		&& !TheGameLogic->isInReplayGame() && allowedInLogic();
+}
+
+/// Unlimited power is on while the player's production carries the cheat bonus.
+inline Bool unlimitedPowerOn(const Player *player)
+{
+	return player && player->getEnergy() && player->getEnergy()->getProduction() >= kUnlimitedPowerBonus;
+}
+
+/// God mode is on while any of the player's objects is indestructible. Applies to the units and
+/// buildings that exist when it is turned on; units built afterwards are not covered until it is
+/// pressed again (off, then on).
+inline Bool godModeOn(const Player *player)
+{
+	if (!player || !TheGameLogic)
+		return FALSE;
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->getControllingPlayer() != player)
+			continue;
+		BodyModuleInterface *body = obj->getBodyModule();
+		if (body && body->isIndestructible())
+			return TRUE;
+	}
+	return FALSE;
 }
 }
