@@ -35,6 +35,7 @@
 #include "Common/FramePacer.h"
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
+#include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/ThingFactory.h"
@@ -681,7 +682,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			switch (msg->getArgument(0)->integer)
 			{
 				case GXSinglePlayerCheat::ADD_CASH:
-					msgPlayer->getMoney()->deposit(10000, TRUE, FALSE);
+					msgPlayer->getMoney()->deposit(100000, TRUE, FALSE);
 					break;
 				case GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD:
 					msgPlayer->toggleInstantBuild();
@@ -695,6 +696,95 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 					break;
 				case GXSinglePlayerCheat::ADD_GENERAL_POINT:
 					msgPlayer->addSciencePurchasePoints(1);
+					break;
+				case GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER:
+					// v3: the bonus is the toggle. Production at/above it means ON: take it back.
+					// Otherwise add it. Energy::adjustPower notifies the brown-out state either way.
+					if (msgPlayer->getEnergy() && msgPlayer->getEnergy()->getProduction() >= GXSinglePlayerCheat::kUnlimitedPowerBonus)
+						msgPlayer->getEnergy()->adjustPower(GXSinglePlayerCheat::kUnlimitedPowerBonus, FALSE);
+					else if (msgPlayer->getEnergy())
+						msgPlayer->getEnergy()->adjustPower(GXSinglePlayerCheat::kUnlimitedPowerBonus, TRUE);
+					break;
+				case GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES:
+					// v3: grant every science the player can buy now, then repeat: each grant can
+					// unlock the next tier's prereqs. Then grant the rest by name (rank sciences
+					// have no purchase cost, so the purchasable list never shows them).
+					for (Int guard = 0; guard < 16; ++guard)
+					{
+						ScienceVec purchasable, potentiallyPurchasable;
+						TheScienceStore->getPurchasableSciences(msgPlayer, purchasable, potentiallyPurchasable);
+						if (purchasable.empty())
+							break;
+						Bool any = FALSE;
+						for (ScienceVec::const_iterator it = purchasable.begin(); it != purchasable.end(); ++it)
+							if (TheScienceStore->isScienceGrantable(*it))
+								any = msgPlayer->grantScience(*it) || any;
+						if (!any)
+							break;
+					}
+					{
+						std::vector<AsciiString> names = TheScienceStore->friend_getScienceNames();
+						for (std::vector<AsciiString>::const_iterator it = names.begin(); it != names.end(); ++it)
+						{
+							ScienceType science = TheScienceStore->getScienceFromInternalName(*it);
+							if (science != SCIENCE_INVALID && !msgPlayer->hasScience(science)
+								&& TheScienceStore->isScienceGrantable(science))
+								msgPlayer->grantScience(science);
+						}
+					}
+					break;
+				case GXSinglePlayerCheat::RESET_SPECIAL_POWERS:
+					// v3: ready-now for every superweapon / General Power the player owns. A power's
+					// readiness is read from the player's shared timer (getOrStartSpecialPowerReadyFrame),
+					// so reset that through the module's template as well as the module itself.
+					{
+						UnsignedInt now = getFrame();
+						for (Object *obj = getFirstObject(); obj; obj = obj->getNextObject())
+						{
+							if (obj->getControllingPlayer() != msgPlayer)
+								continue;
+							for (BehaviorModule **m = obj->getBehaviorModules(); m && *m; ++m)
+							{
+								SpecialPowerModuleInterface *sp = (*m)->getSpecialPower();
+								if (!sp)
+									continue;
+								const SpecialPowerTemplate *temp = sp->getSpecialPowerTemplate();
+								if (temp)
+									msgPlayer->expressSpecialPowerReadyFrame(temp, now);
+								sp->setReadyFrame(now);
+							}
+						}
+					}
+					break;
+				case GXSinglePlayerCheat::TOGGLE_GOD_MODE:
+					// v3: indestructible on/off for every unit and building the player owns right
+					// now. ActiveBody::attemptDamage returns at once for indestructible bodies.
+					// Units built after it is turned on are not covered until it is pressed again.
+					{
+						Bool on = !GXSinglePlayerCheat::godModeOn(msgPlayer);
+						for (Object *obj = getFirstObject(); obj; obj = obj->getNextObject())
+						{
+							if (obj->getControllingPlayer() != msgPlayer)
+								continue;
+							BodyModuleInterface *body = obj->getBodyModule();
+							if (body)
+								body->setIndestructible(on);
+						}
+					}
+					break;
+				case GXSinglePlayerCheat::PROMOTE_SELECTED:
+					// v3: the selection the dispatcher already built (own objects only; null when
+					// nothing is selected) to Heroic, the max veterancy level.
+					if (currentlySelectedGroup && !currentlySelectedGroup->isEmpty())
+					{
+						const VecObjectID &selectedObjects = currentlySelectedGroup->getAllIDs();
+						for (VecObjectID::const_iterator it = selectedObjects.begin(); it != selectedObjects.end(); ++it)
+						{
+							Object *obj = findObjectByID(*it);
+							if (obj && obj->getExperienceTracker())
+								obj->getExperienceTracker()->setVeterancyLevel(LEVEL_HEROIC, TRUE);
+						}
+					}
 					break;
 				default:
 					break;
