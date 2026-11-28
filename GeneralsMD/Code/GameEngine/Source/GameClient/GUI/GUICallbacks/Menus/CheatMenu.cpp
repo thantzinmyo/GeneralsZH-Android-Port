@@ -44,23 +44,23 @@ namespace
 {
 	// Title, +money, instant build on/off, reveal map, +1 General's point, Close, the Options
 	// button, unlimited power on/off, unlock all sciences, reset special powers, god mode on/off,
-	// promote selected. v3: the new cheats are in English in every language row for now; the
+	// promote selected, set rank to 5 stars. v3/v4: the new cheats are in English in every language row for now; the
 	// original cheats keep their translations.
-	struct CheatTexts { const char *language; const wchar_t *text[15]; };
+	struct CheatTexts { const char *language; const wchar_t *text[16]; };
 	const CheatTexts kCheatTexts[] = {
-		{ "english", { L"CHEATS", L"+100000 money", L"Instant build: ON", L"Instant build: OFF", L"Reveal map", L"+1 General's point", L"Close", L"Cheats", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "russian", { L"ЧИТЫ", L"+100000 денег", L"Мгновенная постройка: ВКЛ", L"Мгновенная постройка: ВЫКЛ", L"Открыть карту", L"+1 очко генерала", L"Закрыть", L"Читы", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "ukrainian", { L"ЧИТИ", L"+100000 грошей", L"Миттєве будівництво: УВІМК", L"Миттєве будівництво: ВИМК", L"Відкрити карту", L"+1 очко генерала", L"Закрити", L"Чити", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "interslavic", { L"ČITY", L"+100000 pěnęzej", L"Momentalna gradnja: VKL", L"Momentalna gradnja: IZKL", L"Odkryti kartu", L"+1 točka generala", L"Zatvoriti", L"Čity", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "german", { L"CHEATS", L"+100000 Geld", L"Sofortbau: AN", L"Sofortbau: AUS", L"Karte aufdecken", L"+1 Generalspunkt", L"Schließen", L"Cheats", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "french", { L"TRICHES", L"+100000 crédits", L"Construction instantanée : OUI", L"Construction instantanée : NON", L"Révéler la carte", L"+1 point de général", L"Fermer", L"Triches", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "spanish", { L"TRUCOS", L"+100000 de dinero", L"Construcción instantánea: SÍ", L"Construcción instantánea: NO", L"Revelar mapa", L"+1 punto de general", L"Cerrar", L"Trucos", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "brazilian", { L"TRAPAÇAS", L"+100000 de dinheiro", L"Construção instantânea: SIM", L"Construção instantânea: NÃO", L"Revelar mapa", L"+1 ponto de general", L"Fechar", L"Trapaças", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "polish", { L"KODY", L"+100000 pieniędzy", L"Natychmiastowa budowa: WŁ.", L"Natychmiastowa budowa: WYŁ.", L"Odkryj mapę", L"+1 punkt generała", L"Zamknij", L"Kody", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "chinese", { L"作弊", L"+100000 资金", L"瞬间建造：开", L"瞬间建造：关", L"显示全图", L"+1 将军点数", L"关闭", L"作弊", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "korean", { L"치트", L"+100000 자금", L"즉시 건설: 켜짐", L"즉시 건설: 꺼짐", L"지도 공개", L"+1 장군 포인트", L"닫기", L"치트", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "arabic", { L"الغش", L"+100000 مال", L"بناء فوري: تشغيل", L"بناء فوري: إيقاف", L"كشف الخريطة", L"+1 نقطة جنرال", L"إغلاق", L"غش", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
-		{ "persian", { L"تقلب", L"+100000 پول", L"ساخت فوری: روشن", L"ساخت فوری: خاموش", L"نمایش کل نقشه", L"+1 امتیاز ژنرال", L"بستن", L"تقلب", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "english", { L"CHEATS", L"+100000 money", L"Instant build: ON", L"Instant build: OFF", L"Reveal map", L"+1 General's point", L"Close", L"Cheats", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "russian", { L"ЧИТЫ", L"+100000 денег", L"Мгновенная постройка: ВКЛ", L"Мгновенная постройка: ВЫКЛ", L"Открыть карту", L"+1 очко генерала", L"Закрыть", L"Читы", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "ukrainian", { L"ЧИТИ", L"+100000 грошей", L"Миттєве будівництво: УВІМК", L"Миттєве будівництво: ВИМК", L"Відкрити карту", L"+1 очко генерала", L"Закрити", L"Чити", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "interslavic", { L"ČITY", L"+100000 pěnęzej", L"Momentalna gradnja: VKL", L"Momentalna gradnja: IZKL", L"Odkryti kartu", L"+1 točka generala", L"Zatvoriti", L"Čity", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "german", { L"CHEATS", L"+100000 Geld", L"Sofortbau: AN", L"Sofortbau: AUS", L"Karte aufdecken", L"+1 Generalspunkt", L"Schließen", L"Cheats", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "french", { L"TRICHES", L"+100000 crédits", L"Construction instantanée : OUI", L"Construction instantanée : NON", L"Révéler la carte", L"+1 point de général", L"Fermer", L"Triches", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "spanish", { L"TRUCOS", L"+100000 de dinero", L"Construcción instantánea: SÍ", L"Construcción instantánea: NO", L"Revelar mapa", L"+1 punto de general", L"Cerrar", L"Trucos", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "brazilian", { L"TRAPAÇAS", L"+100000 de dinheiro", L"Construção instantânea: SIM", L"Construção instantânea: NÃO", L"Revelar mapa", L"+1 ponto de general", L"Fechar", L"Trapaças", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "polish", { L"KODY", L"+100000 pieniędzy", L"Natychmiastowa budowa: WŁ.", L"Natychmiastowa budowa: WYŁ.", L"Odkryj mapę", L"+1 punkt generała", L"Zamknij", L"Kody", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "chinese", { L"作弊", L"+100000 资金", L"瞬间建造：开", L"瞬间建造：关", L"显示全图", L"+1 将军点数", L"关闭", L"作弊", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "korean", { L"치트", L"+100000 자금", L"즉시 건설: 켜짐", L"즉시 건설: 꺼짐", L"지도 공개", L"+1 장군 포인트", L"닫기", L"치트", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "arabic", { L"الغش", L"+100000 مال", L"بناء فوري: تشغيل", L"بناء فوري: إيقاف", L"كشف الخريطة", L"+1 نقطة جنرال", L"إغلاق", L"غش", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
+		{ "persian", { L"تقلب", L"+100000 پول", L"ساخت فوری: روشن", L"ساخت فوری: خاموش", L"نمایش کل نقشه", L"+1 امتیاز ژنرال", L"بستن", L"تقلب", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic", L"Set rank to 5 stars" } },
 	};
 
 	const CheatTexts &cheatTexts()
@@ -185,7 +185,8 @@ namespace
 			: cheat == GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES ? t.text[10]
 			: cheat == GXSinglePlayerCheat::RESET_SPECIAL_POWERS ? t.text[11]
 			: cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE ? (godShown() ? t.text[12] : t.text[13])
-			: cheat == GXSinglePlayerCheat::PROMOTE_SELECTED ? t.text[14] : t.text[5];
+			: cheat == GXSinglePlayerCheat::PROMOTE_SELECTED ? t.text[14]
+			: cheat == GXSinglePlayerCheat::SET_RANK_5 ? t.text[15] : t.text[5];
 		if (TheInGameUI)
 			TheInGameUI->messageNoFormat(UnicodeString(said));
 		fprintf(stderr, "[GX-CHEAT] menu sent cheat %d\n", cheat);
@@ -323,6 +324,7 @@ void OpenCheatMenu()
 				: i == GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES ? t.text[10]
 				: i == GXSinglePlayerCheat::RESET_SPECIAL_POWERS ? t.text[11]
 				: i == GXSinglePlayerCheat::PROMOTE_SELECTED ? t.text[14]
+				: i == GXSinglePlayerCheat::SET_RANK_5 ? t.text[15]
 				: i == GXSinglePlayerCheat::COUNT ? t.text[6] : L"";
 			GadgetButtonSetText(button, UnicodeString(label));
 		}
