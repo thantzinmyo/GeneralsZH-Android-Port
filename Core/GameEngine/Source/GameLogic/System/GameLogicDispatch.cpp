@@ -787,6 +787,12 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 						}
 					}
 					break;
+				case GXSinglePlayerCheat::SET_RANK_5:
+					// v4: 5-star General. Player::setRankLevel clamps to the game's rank
+					// count / rank limit, grants each rank's sciences + purchase points,
+					// and notifies the UI (rank stars + EVA level-up sound). One-shot.
+					msgPlayer->setRankLevel(5);
+					break;
 				default:
 					break;
 			}
