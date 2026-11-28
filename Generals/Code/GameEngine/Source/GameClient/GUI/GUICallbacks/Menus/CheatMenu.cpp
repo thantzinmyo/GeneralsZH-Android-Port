@@ -42,23 +42,25 @@
 
 namespace
 {
-	// Title, +money, instant build on, instant build off, reveal map, +1 General's point, Close, and
-	// the Options button.
-	struct CheatTexts { const char *language; const wchar_t *text[8]; };
+	// Title, +money, instant build on/off, reveal map, +1 General's point, Close, the Options
+	// button, unlimited power on/off, unlock all sciences, reset special powers, god mode on/off,
+	// promote selected. v3: the new cheats are in English in every language row for now; the
+	// original cheats keep their translations.
+	struct CheatTexts { const char *language; const wchar_t *text[15]; };
 	const CheatTexts kCheatTexts[] = {
-		{ "english", { L"CHEATS", L"+10000 money", L"Instant build: ON", L"Instant build: OFF", L"Reveal map", L"+1 General's point", L"Close", L"Cheats" } },
-		{ "russian", { L"ЧИТЫ", L"+10000 денег", L"Мгновенная постройка: ВКЛ", L"Мгновенная постройка: ВЫКЛ", L"Открыть карту", L"+1 очко генерала", L"Закрыть", L"Читы" } },
-		{ "ukrainian", { L"ЧИТИ", L"+10000 грошей", L"Миттєве будівництво: УВІМК", L"Миттєве будівництво: ВИМК", L"Відкрити карту", L"+1 очко генерала", L"Закрити", L"Чити" } },
-		{ "interslavic", { L"ČITY", L"+10000 pěnęzej", L"Momentalna gradnja: VKL", L"Momentalna gradnja: IZKL", L"Odkryti kartu", L"+1 točka generala", L"Zatvoriti", L"Čity" } },
-		{ "german", { L"CHEATS", L"+10000 Geld", L"Sofortbau: AN", L"Sofortbau: AUS", L"Karte aufdecken", L"+1 Generalspunkt", L"Schließen", L"Cheats" } },
-		{ "french", { L"TRICHES", L"+10000 crédits", L"Construction instantanée : OUI", L"Construction instantanée : NON", L"Révéler la carte", L"+1 point de général", L"Fermer", L"Triches" } },
-		{ "spanish", { L"TRUCOS", L"+10000 de dinero", L"Construcción instantánea: SÍ", L"Construcción instantánea: NO", L"Revelar mapa", L"+1 punto de general", L"Cerrar", L"Trucos" } },
-		{ "brazilian", { L"TRAPAÇAS", L"+10000 de dinheiro", L"Construção instantânea: SIM", L"Construção instantânea: NÃO", L"Revelar mapa", L"+1 ponto de general", L"Fechar", L"Trapaças" } },
-		{ "polish", { L"KODY", L"+10000 pieniędzy", L"Natychmiastowa budowa: WŁ.", L"Natychmiastowa budowa: WYŁ.", L"Odkryj mapę", L"+1 punkt generała", L"Zamknij", L"Kody" } },
-		{ "chinese", { L"作弊", L"+10000 资金", L"瞬间建造：开", L"瞬间建造：关", L"显示全图", L"+1 将军点数", L"关闭", L"作弊" } },
-		{ "korean", { L"치트", L"+10000 자금", L"즉시 건설: 켜짐", L"즉시 건설: 꺼짐", L"지도 공개", L"+1 장군 포인트", L"닫기", L"치트" } },
-		{ "arabic", { L"الغش", L"+10000 مال", L"بناء فوري: تشغيل", L"بناء فوري: إيقاف", L"كشف الخريطة", L"+1 نقطة جنرال", L"إغلاق", L"غش" } },
-		{ "persian", { L"تقلب", L"+10000 پول", L"ساخت فوری: روشن", L"ساخت فوری: خاموش", L"نمایش کل نقشه", L"+1 امتیاز ژنرال", L"بستن", L"تقلب" } },
+		{ "english", { L"CHEATS", L"+100000 money", L"Instant build: ON", L"Instant build: OFF", L"Reveal map", L"+1 General's point", L"Close", L"Cheats", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "russian", { L"ЧИТЫ", L"+100000 денег", L"Мгновенная постройка: ВКЛ", L"Мгновенная постройка: ВЫКЛ", L"Открыть карту", L"+1 очко генерала", L"Закрыть", L"Читы", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "ukrainian", { L"ЧИТИ", L"+100000 грошей", L"Миттєве будівництво: УВІМК", L"Миттєве будівництво: ВИМК", L"Відкрити карту", L"+1 очко генерала", L"Закрити", L"Чити", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "interslavic", { L"ČITY", L"+100000 pěnęzej", L"Momentalna gradnja: VKL", L"Momentalna gradnja: IZKL", L"Odkryti kartu", L"+1 točka generala", L"Zatvoriti", L"Čity", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "german", { L"CHEATS", L"+100000 Geld", L"Sofortbau: AN", L"Sofortbau: AUS", L"Karte aufdecken", L"+1 Generalspunkt", L"Schließen", L"Cheats", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "french", { L"TRICHES", L"+100000 crédits", L"Construction instantanée : OUI", L"Construction instantanée : NON", L"Révéler la carte", L"+1 point de général", L"Fermer", L"Triches", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "spanish", { L"TRUCOS", L"+100000 de dinero", L"Construcción instantánea: SÍ", L"Construcción instantánea: NO", L"Revelar mapa", L"+1 punto de general", L"Cerrar", L"Trucos", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "brazilian", { L"TRAPAÇAS", L"+100000 de dinheiro", L"Construção instantânea: SIM", L"Construção instantânea: NÃO", L"Revelar mapa", L"+1 ponto de general", L"Fechar", L"Trapaças", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "polish", { L"KODY", L"+100000 pieniędzy", L"Natychmiastowa budowa: WŁ.", L"Natychmiastowa budowa: WYŁ.", L"Odkryj mapę", L"+1 punkt generała", L"Zamknij", L"Kody", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "chinese", { L"作弊", L"+100000 资金", L"瞬间建造：开", L"瞬间建造：关", L"显示全图", L"+1 将军点数", L"关闭", L"作弊", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "korean", { L"치트", L"+100000 자금", L"즉시 건설: 켜짐", L"즉시 건설: 꺼짐", L"지도 공개", L"+1 장군 포인트", L"닫기", L"치트", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "arabic", { L"الغش", L"+100000 مال", L"بناء فوري: تشغيل", L"بناء فوري: إيقاف", L"كشف الخريطة", L"+1 نقطة جنرال", L"إغلاق", L"غش", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
+		{ "persian", { L"تقلب", L"+100000 پول", L"ساخت فوری: روشن", L"ساخت فوری: خاموش", L"نمایش کل نقشه", L"+1 امتیاز ژنرال", L"بستن", L"تقلب", L"Unlimited power: ON", L"Unlimited power: OFF", L"Unlock all sciences", L"Reset special powers", L"God mode: ON", L"God mode: OFF", L"Promote selected to Heroic" } },
 	};
 
 	const CheatTexts &cheatTexts()
@@ -79,8 +81,10 @@ namespace
 	IRegion2D s_panel = { { 0, 0 }, { 0, 0 } };
 	Color s_dim = GameMakeColor(0, 0, 0, 160);
 	WinDrawData s_frame = { nullptr, GameMakeColor(0, 0, 0, 255), GameMakeColor(255, 190, 1, 255) };
-	// Instant build as the menu shows it: the logic applies a toggle on its next frame, and the game is
+	// Toggles as the menu shows them: the logic applies a toggle on its next frame, and the game is
 	// paused under Options, so toggles sent on this frame are counted here until the frame advances.
+	// s_pendingToggles is a mask of the toggles flipped an odd number of times this frame:
+	// bit 1 instant build, bit 2 unlimited power, bit 4 god mode.
 	Int s_pendingToggles = 0;
 	UnsignedInt s_pendingFrame = 0;
 
@@ -93,11 +97,43 @@ namespace
 		return on;
 	}
 
+	Bool powerShown()
+	{
+		Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+		Bool on = GXSinglePlayerCheat::unlimitedPowerOn(player);
+		if (TheGameLogic && TheGameLogic->getFrame() == s_pendingFrame && (s_pendingToggles & 2))
+			on = !on;
+		return on;
+	}
+
+	Bool godShown()
+	{
+		Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+		Bool on = GXSinglePlayerCheat::godModeOn(player);
+		if (TheGameLogic && TheGameLogic->getFrame() == s_pendingFrame && (s_pendingToggles & 4))
+			on = !on;
+		return on;
+	}
+
 	void setInstantLabel()
 	{
 		const CheatTexts &t = cheatTexts();
 		if (GameWindow *button = s_buttons[GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD])
 			GadgetButtonSetText(button, UnicodeString(instantBuildShown() ? t.text[2] : t.text[3]));
+	}
+
+	void setPowerLabel()
+	{
+		const CheatTexts &t = cheatTexts();
+		if (GameWindow *button = s_buttons[GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER])
+			GadgetButtonSetText(button, UnicodeString(powerShown() ? t.text[8] : t.text[9]));
+	}
+
+	void setGodLabel()
+	{
+		const CheatTexts &t = cheatTexts();
+		if (GameWindow *button = s_buttons[GXSinglePlayerCheat::TOGGLE_GOD_MODE])
+			GadgetButtonSetText(button, UnicodeString(godShown() ? t.text[12] : t.text[13]));
 	}
 
 	void popupDraw(GameWindow *, WinInstanceData *)
@@ -121,7 +157,9 @@ namespace
 		GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_GX_SINGLE_PLAYER_CHEAT);
 		msg->appendIntegerArgument(cheat);
 		const CheatTexts &t = cheatTexts();
-		if (cheat == GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD)
+		if (cheat == GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD
+			|| cheat == GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER
+			|| cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE)
 		{
 			const UnsignedInt frame = TheGameLogic->getFrame();
 			if (frame != s_pendingFrame)
@@ -129,12 +167,25 @@ namespace
 				s_pendingFrame = frame;
 				s_pendingToggles = 0;
 			}
-			++s_pendingToggles;
-			setInstantLabel();
+			Int bit = cheat == GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD ? 1
+				: cheat == GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER ? 2 : 4;
+			s_pendingToggles ^= bit;
+			if (cheat == GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD)
+				setInstantLabel();
+			else if (cheat == GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER)
+				setPowerLabel();
+			else
+				setGodLabel();
 		}
 		const wchar_t *said = cheat == GXSinglePlayerCheat::ADD_CASH ? t.text[1]
 			: cheat == GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD ? (instantBuildShown() ? t.text[2] : t.text[3])
-			: cheat == GXSinglePlayerCheat::REVEAL_MAP ? t.text[4] : t.text[5];
+			: cheat == GXSinglePlayerCheat::REVEAL_MAP ? t.text[4]
+			: cheat == GXSinglePlayerCheat::ADD_GENERAL_POINT ? t.text[5]
+			: cheat == GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER ? (powerShown() ? t.text[8] : t.text[9])
+			: cheat == GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES ? t.text[10]
+			: cheat == GXSinglePlayerCheat::RESET_SPECIAL_POWERS ? t.text[11]
+			: cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE ? (godShown() ? t.text[12] : t.text[13])
+			: cheat == GXSinglePlayerCheat::PROMOTE_SELECTED ? t.text[14] : t.text[5];
 		if (TheInGameUI)
 			TheInGameUI->messageNoFormat(UnicodeString(said));
 		fprintf(stderr, "[GX-CHEAT] menu sent cheat %d\n", cheat);
@@ -269,6 +320,9 @@ void OpenCheatMenu()
 			const wchar_t *label = i == GXSinglePlayerCheat::ADD_CASH ? t.text[1]
 				: i == GXSinglePlayerCheat::REVEAL_MAP ? t.text[4]
 				: i == GXSinglePlayerCheat::ADD_GENERAL_POINT ? t.text[5]
+				: i == GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES ? t.text[10]
+				: i == GXSinglePlayerCheat::RESET_SPECIAL_POWERS ? t.text[11]
+				: i == GXSinglePlayerCheat::PROMOTE_SELECTED ? t.text[14]
 				: i == GXSinglePlayerCheat::COUNT ? t.text[6] : L"";
 			GadgetButtonSetText(button, UnicodeString(label));
 		}
@@ -276,6 +330,8 @@ void OpenCheatMenu()
 		y += rowH + gap;
 	}
 	setInstantLabel();
+	setPowerLabel();
+	setGodLabel();
 
 	s_hiddenOptions = GXWindowLook::optionsRoot();
 	if (s_hiddenOptions && !s_hiddenOptions->winIsHidden())
