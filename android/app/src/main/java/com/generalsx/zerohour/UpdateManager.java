@@ -62,9 +62,12 @@ import java.util.zip.GZIPInputStream;
 final class UpdateManager {
     private static final String TAG = "GXUpdate";
 
-    /** Where every update branch is served from; the branch is the channel's. */
+    /** Where every update branch is served from; the branch is the channel's.
+     *  AIO HUB PSM: Alexander's fork, so an official engine can never replace the
+     *  AIO Cheat build. Until an updates branch is published there, the check
+     *  reports "not published". */
     static final String RAW_ROOT =
-        "https://raw.githubusercontent.com/MYSOREZ/GeneralsZH-Android-Port/";
+        "https://raw.githubusercontent.com/thantzinmyo/GeneralsZH-Android-Port/";
 
     /**
      * GeneralsX @feature Android port 18/10/2026 Two channels. Releases read the {@code updates}
