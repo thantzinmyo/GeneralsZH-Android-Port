@@ -39,7 +39,10 @@ public class AioCheatOverlayService extends Service {
 
     private WindowManager windowManager;
     private Application.ActivityLifecycleCallbacks lifecycleCallbacks;
-    private int startedActivities;
+    // The service is only ever started while an app activity is already in front
+    // (Setup onResume / switch / size bar), so that activity counts as the first one;
+    // without this, Setup stopping as the game starts would read as "app left".
+    private int startedActivities = 1;
     private TextView icon;
     private WindowManager.LayoutParams params;
 
