@@ -52,6 +52,10 @@ enum Cheat
 	TOGGLE_GOD_MODE,       ///< the player's current units and buildings take no damage (indestructible)
 	PROMOTE_SELECTED,      ///< selected units to Heroic (LEVEL_HEROIC, max veterancy)
 	SET_RANK_5,            ///< v4: set the General's rank to 5 stars (Player::setRankLevel, clamped to the game's rank count/limit; grants the rank sciences + purchase points for each rank gained)
+	UNREVEAL_MAP,          ///< v6: undo REVEAL_MAP (the Reveal map switch off)
+	LOCK_ALL_SCIENCES,     ///< v6: undo UNLOCK_ALL_SCIENCES (Player::resetSciences; the Unlock switch off)
+	DEMOTE_SELECTED,       ///< v6: selected units back to Regular (the Promote switch off)
+	SET_RANK_1,            ///< v6: rank back to 1 star (the Rank 5 stars switch off)
 	COUNT
 };
 
