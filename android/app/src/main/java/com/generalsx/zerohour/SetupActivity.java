@@ -622,7 +622,6 @@ public class SetupActivity extends Activity {
         // people want right after picking their game folder, not something to
         // bury under settings most players never touch.
         buildGeneralsOnlineSection(page);
-        buildUpdatesSection(page);
 
         // AIO HUB PSM info card.
         LinearLayout aio = UiKit.card(page);
@@ -633,6 +632,64 @@ public class SetupActivity extends Activity {
             "Telegram Channel: @aiohubpsmshop\n"
                 + "Support Group: @aiohubsupport\n"
                 + "Admin: @DoubleT2245");
+
+        buildAioCheatSection(page);
+
+        // Updates last (AIO HUB PSM): the check reads Alexander's fork, see UpdateManager.
+        buildUpdatesSection(page);
+    }
+
+    // AIO HUB PSM: the floating AIO Cheat menu -- what it is, its on/off switch, and its
+    // permission note. The switch writes a marker into both games' user-data folders; the
+    // engine checks it once a second (CheatMenu.cpp, GENERALSX_USERDATA_DIR).
+    private static final String PREF_AIO_CHEAT_FLOATING = "aio_cheat_floating";
+    private static final String AIO_CHEAT_OFF_MARKER = "aio_cheat_floating_off";
+
+    private void buildAioCheatSection(LinearLayout page) {
+        LinearLayout cheat = UiKit.card(page);
+        UiKit.sectionHeader(cheat, R.drawable.ic_gzh_info, "AIO Cheat Menu", false);
+        UiKit.supporting(cheat,
+            "Floating AIO Cheat icon in every mode — drag it anywhere, tap to open the "
+                + "AIO Hub PSM panel. On/off switches: Instant build, Unlimited power, "
+                + "God mode, No CD, Reveal map, Unlock sciences, Promote to Heroic, "
+                + "Rank 5 stars. Cheats work in a game vs AI.");
+        SwitchCompat floating = UiKit.switchRow(cheat,
+            "Floating icon", "Show the round AIO Cheat icon in the game.");
+        boolean on = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(PREF_AIO_CHEAT_FLOATING, true);
+        floating.setChecked(on);
+        writeAioCheatMarker(on);
+        floating.setOnCheckedChangeListener((button, checked) -> {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putBoolean(PREF_AIO_CHEAT_FLOATING, checked).apply();
+            writeAioCheatMarker(checked);
+        });
+        UiKit.body(cheat,
+            "Floating icon permission: not needed — the icon works inside the game, "
+                + "not over other apps. App permissions (All files access, battery) "
+                + "are asked when the app first opens.");
+    }
+
+    private void writeAioCheatMarker(boolean floatingOn) {
+        File[] dirs = new File[] {
+            new File(Environment.getExternalStorageDirectory(),
+                "Generals/Command and Conquer Generals Data"),
+            DataPackInstaller.userDataDir()
+        };
+        for (File dir : dirs) {
+            try {
+                File marker = new File(dir, AIO_CHEAT_OFF_MARKER);
+                if (floatingOn) {
+                    marker.delete();
+                } else {
+                    dir.mkdirs();
+                    if (!marker.isFile()) {
+                        new java.io.FileOutputStream(marker).close();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     // GeneralsX @feature Android port 18/10/2026 PLAN-030: where each game takes what its own folder
