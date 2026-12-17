@@ -27,8 +27,9 @@
 // "AIO Hub PSM" panel: the three toggles as left/right on/off switches, the rest as buttons, and a
 // small AIO HUB PSM info footer. The panel opens anywhere, but the cheat controls are enabled only
 // in a game against the computer -- never against another human player (the v2 rule, unchanged).
-// v6 (17/12/2026): round floating icon, drag by polling the mouse every frame (the drag event
-// never arrived on touch), two cheats per row, every cheat an on/off switch except +money/+point
+// v6/v7 (17/12/2026): the floating icon is an Android overlay (AioCheatOverlayService, drag
+// anywhere, tap toggles this panel via the aio_cheat_open marker), two cheats per row, every
+// cheat an on/off switch except +money/+point
 // (No CD repeats the cooldown reset while on; Reveal/Unlock/Promote/Rank send their reverse cheat
 // when switched off), and no cheat index in the button userData -- GadgetPushButton reads that as
 // PushButtonData, so storing an index there crashed the app on every button press.
@@ -53,6 +54,7 @@
 #include "GameLogic/GXSinglePlayerCheat.h"
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -112,6 +114,7 @@ namespace
 	Bool s_revealOn = FALSE;
 	Bool s_unlockOn = FALSE;
 	Bool s_promoteOn = FALSE;
+	UnsignedInt s_frameTick = 0;
 	IRegion2D s_titleRect = { { 0, 0 }, { 0, 0 } };
 	IRegion2D s_noteRect = { { 0, 0 }, { 0, 0 } };
 	IRegion2D s_infoRect = { { 0, 0 }, { 0, 0 } };
@@ -319,26 +322,6 @@ namespace
 		drawCircle(knobCx, pillY + capR, knobR, kAioWhite);
 	}
 
-	void floatDraw(GameWindow *window, WinInstanceData *)
-	{
-		if (!TheDisplay)
-			return;
-		Int x = 0, y = 0, w = 0, h = 0;
-		window->winGetScreenPosition(&x, &y);
-		window->winGetSize(&w, &h);
-		// Round gold-ringed black icon; the square window corners stay transparent.
-		const Int r = (w < h ? w : h) / 2;
-		const Int cx = x + w / 2, cy = y + h / 2;
-		drawCircle(cx, cy, r, kAioGold);
-		drawCircle(cx, cy, r - 3, kAioBlack);
-		drawTextAt(x, cy - r, w, r, UnicodeString(L"AIO"), kAioGold, TRUE);
-		drawTextAt(x, cy, w, r, UnicodeString(L"Cheat"), kAioGold, TRUE);
-	}
-
-	void floatContainerDraw(GameWindow *, WinInstanceData *)
-	{
-	}
-
 	void popupDraw(GameWindow *, WinInstanceData *)
 	{
 		if (!TheDisplay)
@@ -461,36 +444,6 @@ namespace
 		return MSG_IGNORED;
 	}
 
-	// Floating icon drag state. The drag event never arrived on touch, so the drag is polled
-	// every frame in EnsureFloatingCheatButton: a press that starts on the icon and moves past
-	// the threshold drags it anywhere on screen; a plain tap opens the panel. Position is kept
-	// as permille of the screen so a layout teardown recreates it where the player left it.
-	Int s_floatPermilleX = -1, s_floatPermilleY = -1;
-	Bool s_pressActive = FALSE;
-	Bool s_dragMoved = FALSE;
-	Int s_dragStartMouseX = 0, s_dragStartMouseY = 0;
-	Int s_dragStartWinX = 0, s_dragStartWinY = 0;
-	UnsignedInt s_frameTick = 0;
-	UnsignedInt s_suppressTapTick = 0;
-	Bool s_suppressTap = FALSE;
-
-	WindowMsgHandledType floatSystem(GameWindow *, UnsignedInt msg, WindowMsgData, WindowMsgData)
-	{
-		if (msg == GGM_LEFT_DRAG)
-			return MSG_HANDLED; // movement is polled in EnsureFloatingCheatButton
-		if (msg == GBM_SELECTED)
-		{
-			// A drag that ends on the icon also sends GBM_SELECTED; that tap is not a tap.
-			if (s_suppressTap && s_frameTick - s_suppressTapTick < 30)
-			{
-				s_suppressTap = FALSE;
-				return MSG_HANDLED;
-			}
-			OpenCheatMenu();
-			return MSG_HANDLED;
-		}
-		return MSG_IGNORED;
-	}
 }
 
 UnicodeString CheatMenuButtonLabel()
@@ -618,131 +571,31 @@ void OpenCheatMenu()
 	fprintf(stderr, "[GX-CHEAT] menu opened (available=%d)\n", (Int)s_availableAtOpen);
 }
 
-// AIO HUB PSM v5: the floating "AIO Cheat" button, top-right, from the shell through every
-// game mode. Called every frame from GameClient::update; found by id each time, so a layout
-// teardown that destroys it just means it is recreated next frame. Hidden while the panel is
-// open (closing the panel brings the icon back) and while a movie plays.
+// AIO HUB PSM v7: the floating icon is an Android overlay (AioCheatOverlayService); a tap
+// writes the aio_cheat_open marker into the user-data folder and this per-frame check (called
+// from GameClient::update) toggles the panel. Also keeps No CD applied while its switch is on.
 void EnsureFloatingCheatButton()
 {
-	if (!TheWindowManager || !TheDisplay || !TheNameKeyGenerator)
-		return;
 	++s_frameTick;
-	// No CD: while the switch is on, keep every cooldown at ready (twice a second is plenty).
 	if (s_noCdOn && (s_frameTick % 15) == 0 && GXSinglePlayerCheat::menuAvailable() && TheMessageStream)
 	{
 		GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_GX_SINGLE_PLAYER_CHEAT);
 		msg->appendIntegerArgument(GXSinglePlayerCheat::RESET_SPECIAL_POWERS);
 	}
-	const NameKeyType id = TheNameKeyGenerator->nameToKey("AIOCheatFloatingButton");
-	GameWindow *root = TheWindowManager->winGetWindowFromId(nullptr, id);
-	// The Setup Home "Floating icon" switch writes this marker into the user-data folder
-	// (GENERALSX_USERDATA_DIR); checked once a second, on by default.
-	static Bool floatingOn = TRUE;
-	if ((s_frameTick % 60) == 0)
-	{
-		floatingOn = TRUE;
-		if (const char *dir = getenv("GENERALSX_USERDATA_DIR"))
-		{
-			char marker[1024];
-			snprintf(marker, sizeof(marker), "%s/aio_cheat_floating_off", dir);
-			if (FILE *f = fopen(marker, "rb"))
-			{
-				fclose(f);
-				floatingOn = FALSE;
-			}
-		}
-	}
-	const Bool show = floatingOn && !s_popup && !TheDisplay->isMoviePlaying();
-	if (!root)
-	{
-		if (!show)
-			return;
-		const Int width = TheDisplay->getWidth(), height = TheDisplay->getHeight();
-		const Int w = height * 68 / 600, h = height * 68 / 600; // round icon
-		Int x = width - w - width * 12 / 800, y = height * 12 / 600;
-		if (s_floatPermilleX >= 0 && s_floatPermilleY >= 0)
-		{
-			x = s_floatPermilleX * width / 1000;
-			y = s_floatPermilleY * height / 1000;
-			if (x > width - w) x = width - w;
-			if (y > height - h) y = height - h;
-			if (x < 0) x = 0;
-			if (y < 0) y = 0;
-		}
-		WinInstanceData inst;
-		inst.init();
-		inst.m_style = GWS_USER_WINDOW;
-		root = TheWindowManager->winCreate(nullptr, WIN_STATUS_ENABLED, x, y, w, h, floatSystem, &inst);
-		if (!root)
-			return;
-		root->winSetWindowId(id);
-		root->winSetDrawFunc(floatContainerDraw);
-		WinInstanceData buttonInst;
-		buttonInst.init();
-		buttonInst.m_style = GWS_PUSH_BUTTON | GWS_MOUSE_TRACK;
-		GameWindow *button = TheWindowManager->gogoGadgetPushButton(root, WIN_STATUS_ENABLED, 0, 0, w, h,
-			&buttonInst, cheatFont(), FALSE);
-		if (button)
-			button->winSetDrawFunc(floatDraw);
-		fprintf(stderr, "[GX-CHEAT] floating button created\n");
-	}
-	root->winHide(!show);
-	if (!show)
-	{
-		s_pressActive = FALSE;
-		s_dragMoved = FALSE;
+	if ((s_frameTick % 10) != 0)
 		return;
-	}
-	root->winBringToTop();
-
-	// Drag by polling: a press starting on the icon, moved past the threshold, drags it.
-	if (!TheMouse)
+	const char *dir = getenv("GENERALSX_USERDATA_DIR");
+	if (!dir)
 		return;
-	const MouseIO *mouse = TheMouse->getMouseStatus();
-	if (!mouse)
-		return;
-	Int winX = 0, winY = 0, winW = 0, winH = 0;
-	root->winGetScreenPosition(&winX, &winY);
-	root->winGetSize(&winW, &winH);
-	if (mouse->leftState == MBS_Down && !s_pressActive
-		&& mouse->pos.x >= winX && mouse->pos.x < winX + winW
-		&& mouse->pos.y >= winY && mouse->pos.y < winY + winH)
+	char marker[1024];
+	snprintf(marker, sizeof(marker), "%s/aio_cheat_open", dir);
+	if (FILE *f = fopen(marker, "rb"))
 	{
-		s_pressActive = TRUE;
-		s_dragMoved = FALSE;
-		s_dragStartMouseX = mouse->pos.x;
-		s_dragStartMouseY = mouse->pos.y;
-		s_dragStartWinX = winX;
-		s_dragStartWinY = winY;
-	}
-	if (s_pressActive)
-	{
-		const Int dx = mouse->pos.x - s_dragStartMouseX;
-		const Int dy = mouse->pos.y - s_dragStartMouseY;
-		const Int threshold = TheDisplay->getHeight() * 8 / 600;
-		if (dx > threshold || dx < -threshold || dy > threshold || dy < -threshold)
-			s_dragMoved = TRUE;
-		if (s_dragMoved)
-		{
-			Int nx = s_dragStartWinX + dx;
-			Int ny = s_dragStartWinY + dy;
-			if (nx < 0) nx = 0;
-			if (ny < 0) ny = 0;
-			if (nx > TheDisplay->getWidth() - winW) nx = TheDisplay->getWidth() - winW;
-			if (ny > TheDisplay->getHeight() - winH) ny = TheDisplay->getHeight() - winH;
-			root->winSetPosition(nx, ny);
-			s_floatPermilleX = TheDisplay->getWidth() ? nx * 1000 / TheDisplay->getWidth() : 0;
-			s_floatPermilleY = TheDisplay->getHeight() ? ny * 1000 / TheDisplay->getHeight() : 0;
-		}
-		if (mouse->leftState == MBS_Up)
-		{
-			if (s_dragMoved)
-			{
-				s_suppressTap = TRUE;
-				s_suppressTapTick = s_frameTick;
-			}
-			s_pressActive = FALSE;
-			s_dragMoved = FALSE;
-		}
+		fclose(f);
+		remove(marker);
+		if (s_popup)
+			CloseCheatMenu();
+		else
+			OpenCheatMenu();
 	}
 }
