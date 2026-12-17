@@ -699,6 +699,30 @@ public class SetupActivity extends Activity {
                 AioCheatOverlayService.stop(this);
             }
         });
+        // Icon size adjust bar (44-110 dp, default 68); applies immediately.
+        final TextView sizeLabel = UiKit.body(cheat, null);
+        final int savedSize = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getInt("aio_cheat_icon_size", 68);
+        sizeLabel.setText("Cheat icon size: " + savedSize);
+        android.widget.SeekBar sizeBar = new android.widget.SeekBar(this);
+        sizeBar.setMax(110 - 44);
+        sizeBar.setProgress(Math.max(44, Math.min(110, savedSize)) - 44);
+        sizeBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar bar, int progress, boolean fromUser) {
+                sizeLabel.setText("Cheat icon size: " + (progress + 44));
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                    .putInt("aio_cheat_icon_size", bar.getProgress() + 44).apply();
+                if (AioCheatOverlayService.isRunning()) {
+                    AioCheatOverlayService.stop(SetupActivity.this);
+                    AioCheatOverlayService.start(SetupActivity.this);
+                }
+            }
+        });
+        cheat.addView(sizeBar, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
     private void requestOverlayPermission() {
