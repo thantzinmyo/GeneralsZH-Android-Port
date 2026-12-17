@@ -174,6 +174,7 @@ extern void OpenCheatMenu();
 extern void CloseCheatMenu();
 extern Bool CheatMenuAvailable();
 extern UnicodeString CheatMenuButtonLabel();
+extern void EnsureFloatingCheatButton();  ///< AIO HUB PSM v5 floating "AIO Cheat" button (CheatMenu.cpp)
 
 // Extras Menu (SagePatch QoL) ----------------------------------------------------------------------------------
 extern void ExtrasMenuInit( WindowLayout *layout, void *userData );
