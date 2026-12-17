@@ -1,5 +1,7 @@
 package com.generalsx.zerohour;
 
+import android.app.Activity;
+import android.app.Application;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -9,6 +11,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Environment;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -35,6 +38,8 @@ public class AioCheatOverlayService extends Service {
     private static boolean running;
 
     private WindowManager windowManager;
+    private Application.ActivityLifecycleCallbacks lifecycleCallbacks;
+    private int startedActivities;
     private TextView icon;
     private WindowManager.LayoutParams params;
 
@@ -145,6 +150,25 @@ public class AioCheatOverlayService extends Service {
         });
 
         windowManager.addView(icon, params);
+
+        // AIO HUB PSM: the icon lives only while the app is in front. Home, Back, or
+        // switching to another app stops the last started activity -> hide and stop.
+        // SetupActivity restarts the service when the app comes back (onResume).
+        lifecycleCallbacks = new Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(Activity a, Bundle b) {}
+            @Override public void onActivityStarted(Activity a) { startedActivities++; }
+            @Override public void onActivityResumed(Activity a) {}
+            @Override public void onActivityPaused(Activity a) {}
+            @Override public void onActivityStopped(Activity a) {
+                startedActivities--;
+                if (startedActivities <= 0) {
+                    stopSelf();
+                }
+            }
+            @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+            @Override public void onActivityDestroyed(Activity a) {}
+        };
+        getApplication().registerActivityLifecycleCallbacks(lifecycleCallbacks);
     }
 
     /** The engine polls for this marker and toggles the cheat panel. */
@@ -169,6 +193,10 @@ public class AioCheatOverlayService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        if (lifecycleCallbacks != null) {
+            getApplication().unregisterActivityLifecycleCallbacks(lifecycleCallbacks);
+            lifecycleCallbacks = null;
+        }
         if (icon != null && windowManager != null) {
             try {
                 windowManager.removeView(icon);
