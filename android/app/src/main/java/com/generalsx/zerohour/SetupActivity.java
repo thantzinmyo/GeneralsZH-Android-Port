@@ -497,6 +497,7 @@ public class SetupActivity extends Activity {
         LinearLayout page = UiKit.scrollingPage(contentHost);
         switch (tab) {
             case TAB_GRAPHICS:
+                buildGraphicsPresetSection(page);
                 buildSimRateSection(page);
                 // GeneralsX @tweak Android port 02/10/2026 The upscaler lives in the GLES translator
                 // (plain GLES and GLES on ANGLE); under Vulkan it does nothing, so it is not offered.
@@ -859,20 +860,36 @@ public class SetupActivity extends Activity {
 
     // ------------------------------------------------------------ Help page
 
+    // AIO HUB PSM: Help is ours -- shop info, cheat guide, contact links.
     private void buildHelpSection(LinearLayout page) {
         LinearLayout about = UiKit.card(page);
-        UiKit.sectionHeader(about, R.drawable.ic_gzh_info,
-            getString(R.string.setup_window_title), false);
-        UiKit.supporting(about, getString(R.string.setup_subtitle));
+        UiKit.sectionHeader(about, R.drawable.ic_gzh_info, "AIO HUB PSM", false);
+        UiKit.supporting(about,
+            "Premium Service Myanmar — VPN • Streaming • Software • Subscription • Support\n"
+                + "Generals X with the AIO Cheat Menu: floating overlay icon, on/off cheat "
+                + "switches, Myanmar language and AIO themes, by AIO HUB PSM.");
         UiKit.chip(about, R.drawable.ic_gzh_check, versionLabel(),
             R.color.gzh_primary, R.color.gzh_surface_container_high);
 
-        buildSupportSection(page);
+        LinearLayout cheat = UiKit.card(page);
+        UiKit.sectionHeader(cheat, R.drawable.ic_gzh_doc, "AIO Cheat Menu", false);
+        UiKit.supporting(cheat,
+            "1. Allow the overlay permission (Home > AIO Cheat Menu).\n"
+                + "2. In game, drag the round AIO Cheat icon anywhere; tap it to open or "
+                + "close the panel.\n"
+                + "3. Switches: Instant build, Unlimited power, God mode, No CD, Reveal map, "
+                + "Unlock sciences, Promote to Heroic, Rank 5 stars. +100000 money and "
+                + "+1 General's point are one-tap buttons.\n"
+                + "Cheats work in a game vs AI (Campaign, Skirmish, LAN vs AI, Challenge).");
 
-        LinearLayout help = UiKit.card(page);
-        UiKit.sectionHeader(help, R.drawable.ic_gzh_doc,
-            getString(R.string.setup_card_how_it_works), false);
-        UiKit.supporting(help, getString(R.string.setup_how_it_works_body));
+        LinearLayout contact = UiKit.card(page);
+        UiKit.sectionHeader(contact, R.drawable.ic_gzh_heart, "Contact AIO HUB PSM", false);
+        UiKit.listRow(contact, R.drawable.ic_gzh_globe, "Telegram Channel",
+            "@aiohubpsmshop", () -> openSupportLink("https://t.me/aiohubpsmshop"));
+        UiKit.listRow(contact, R.drawable.ic_gzh_globe, "Support Group",
+            "@aiohubsupport", () -> openSupportLink("https://t.me/aiohubsupport"));
+        UiKit.listRow(contact, R.drawable.ic_gzh_globe, "Admin",
+            "@DoubleT2245", () -> openSupportLink("https://t.me/DoubleT2245"));
     }
 
     // GeneralsX @feature Android port 03/10/2026 README "Support the project", in the launcher.
@@ -983,6 +1000,10 @@ public class SetupActivity extends Activity {
      * published (an announcement, a donation drive). Never over the game, never twice.
      */
     private void maybeShowSupportPopup() {
+        // AIO HUB PSM: the official support popup is replaced by our Help page.
+        if (true) {
+            return;
+        }
         if (isFinishing() || contentHost == null) {
             return;
         }
@@ -1312,7 +1333,8 @@ public class SetupActivity extends Activity {
                 getString(R.string.setup_appearance_standard),
                 getString(R.string.setup_appearance_navy),
                 getString(R.string.setup_appearance_light),
-                getString(R.string.setup_appearance_system)
+                getString(R.string.setup_appearance_system),
+                "AIO Red", "AIO Blue", "AIO Jade", "AIO Thingyan", "AIO Gold"
             }, ThemeHelper.getMode(this), index -> {
                 if (ThemeHelper.getMode(this) == index) {
                     return;
@@ -2115,6 +2137,46 @@ public class SetupActivity extends Activity {
     // setup_render_backend_dialog_title) are deliberately left in the string
     // resources: they are still translated in every locale and the dialog is
     // one commit away if this ever needs to go back.
+    // AIO HUB PSM: one-tap graphics presets over the existing levers (simulation rate,
+    // upscaler, render backend). Battery: 30 Hz + Performance upscale + GLES. Balanced:
+    // 30 Hz + Quality upscale + GLES. Max 60fps: 60 Hz + Balanced upscale + Vulkan when
+    // unlocked (GLES otherwise). Takes effect on the next game launch.
+    private void buildGraphicsPresetSection(LinearLayout root) {
+        LinearLayout content = UiKit.card(root);
+        UiKit.sectionHeader(content, R.drawable.ic_gzh_display, "AIO Graphics Preset", false);
+        int sim = getSimHz(this);
+        int upscale = readUpscaleMode();
+        boolean vulkan = RENDER_BACKEND_VULKAN.equals(getRenderBackendChoice());
+        int current = -1;
+        if (sim != SIM_HZ_CROSSPLAY && upscale == 4 && !vulkan) current = 0;
+        else if (sim != SIM_HZ_CROSSPLAY && upscale == 2 && !vulkan) current = 1;
+        else if (sim == SIM_HZ_CROSSPLAY && upscale == 3) current = 2;
+        UiKit.segmented(content, new CharSequence[] {
+                "Battery", "Balanced", "Max 60fps"
+            }, current, index -> {
+                if (index == 0) {
+                    setSimHz(this, SIM_HZ_RETAIL);
+                    writeUpscaleMode(4);
+                    writeRenderBackend(RENDER_BACKEND_GLES);
+                } else if (index == 1) {
+                    setSimHz(this, SIM_HZ_RETAIL);
+                    writeUpscaleMode(2);
+                    writeRenderBackend(RENDER_BACKEND_GLES);
+                } else {
+                    setSimHz(this, SIM_HZ_CROSSPLAY);
+                    writeUpscaleMode(3);
+                    writeRenderBackend(isVulkanUnlocked()
+                        ? RENDER_BACKEND_VULKAN : RENDER_BACKEND_GLES);
+                }
+                Toast.makeText(this, "Graphics preset saved — applies on next game launch.",
+                    Toast.LENGTH_LONG).show();
+                showTab(TAB_GRAPHICS);
+            });
+        UiKit.supporting(content,
+            "Battery saves power. Balanced keeps the picture sharp at 30 Hz. Max 60fps runs "
+                + "the 60 Hz engine (smoother, uses more battery). Applies on next game launch.");
+    }
+
     private void buildSimRateSection(LinearLayout root) {
         LinearLayout content = UiKit.card(root);
         TextView status = UiKit.sectionHeader(content, R.drawable.ic_gzh_chip,
