@@ -53,7 +53,7 @@ final class LocaleHelper {
     // GeneralsX @feature Android port 23/11/2026 Indonesian launcher language ("in", values-in).
     // The picker is a fixed list, so a new locale needs a tag here, a display name in
     // displayNameFor(), and its pack folder in languagePackFor().
-    static final String[] SUPPORTED_TAGS = { "", "en", "ru", "de", "uk", "es", "zh", "fr", "ko", "pl", "pt-BR", "isv", "ar", "fa", "in" };
+    static final String[] SUPPORTED_TAGS = { "", "en", "my", "ru", "de", "uk", "es", "zh", "fr", "ko", "pl", "pt-BR", "isv", "ar", "fa", "in" };
 
     private LocaleHelper() {}
 
@@ -216,6 +216,7 @@ final class LocaleHelper {
             case "ar": return "العربية";
             case "fa": return "فارسی";
             case "in": return "Bahasa Indonesia";
+            case "my": return "မြန်မာ";
             default:   return tag;
         }
     }
