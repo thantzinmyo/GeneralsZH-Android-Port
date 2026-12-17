@@ -53,6 +53,7 @@
 #include "GameLogic/GXSinglePlayerCheat.h"
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -634,7 +635,24 @@ void EnsureFloatingCheatButton()
 	}
 	const NameKeyType id = TheNameKeyGenerator->nameToKey("AIOCheatFloatingButton");
 	GameWindow *root = TheWindowManager->winGetWindowFromId(nullptr, id);
-	const Bool show = !s_popup && !TheDisplay->isMoviePlaying();
+	// The Setup Home "Floating icon" switch writes this marker into the user-data folder
+	// (GENERALSX_USERDATA_DIR); checked once a second, on by default.
+	static Bool floatingOn = TRUE;
+	if ((s_frameTick % 60) == 0)
+	{
+		floatingOn = TRUE;
+		if (const char *dir = getenv("GENERALSX_USERDATA_DIR"))
+		{
+			char marker[1024];
+			snprintf(marker, sizeof(marker), "%s/aio_cheat_floating_off", dir);
+			if (FILE *f = fopen(marker, "rb"))
+			{
+				fclose(f);
+				floatingOn = FALSE;
+			}
+		}
+	}
+	const Bool show = floatingOn && !s_popup && !TheDisplay->isMoviePlaying();
 	if (!root)
 	{
 		if (!show)
