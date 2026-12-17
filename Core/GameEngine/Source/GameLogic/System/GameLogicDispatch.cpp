@@ -793,6 +793,35 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 					// and notifies the UI (rank stars + EVA level-up sound). One-shot.
 					msgPlayer->setRankLevel(5);
 					break;
+				case GXSinglePlayerCheat::UNREVEAL_MAP:
+					// v6: the Reveal map switch off.
+#if RTS_ZEROHOUR
+					ThePartitionManager->undoRevealMapForPlayerPermanently(msgPlayer->getPlayerIndex());
+#else
+					ThePartitionManager->shroudMapForPlayer(msgPlayer->getPlayerIndex());
+#endif
+					break;
+				case GXSinglePlayerCheat::LOCK_ALL_SCIENCES:
+					// v6: the Unlock sciences switch off -- every granted science removed.
+					msgPlayer->resetSciences();
+					break;
+				case GXSinglePlayerCheat::DEMOTE_SELECTED:
+					// v6: the Promote switch off -- selection back to Regular.
+					if (currentlySelectedGroup && !currentlySelectedGroup->isEmpty())
+					{
+						const VecObjectID &selectedObjects = currentlySelectedGroup->getAllIDs();
+						for (VecObjectID::const_iterator it = selectedObjects.begin(); it != selectedObjects.end(); ++it)
+						{
+							Object *obj = findObjectByID(*it);
+							if (obj && obj->getExperienceTracker())
+								obj->getExperienceTracker()->setVeterancyLevel(LEVEL_REGULAR, TRUE);
+						}
+					}
+					break;
+				case GXSinglePlayerCheat::SET_RANK_1:
+					// v6: the Rank 5 stars switch off.
+					msgPlayer->setRankLevel(1);
+					break;
 				default:
 					break;
 			}
