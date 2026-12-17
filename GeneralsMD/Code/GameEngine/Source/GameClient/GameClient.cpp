@@ -33,6 +33,9 @@
 #include <chrono>
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "GameClient/GameClient.h"
+
+// AIO HUB PSM v5: floating "AIO Cheat" button (CheatMenu.cpp), ensured every frame below.
+extern void EnsureFloatingCheatButton();
 #include "GXTrace.h"
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
@@ -592,6 +595,7 @@ void GameClient::update()
 	// create the FRAME_TICK message
 	GameMessage *frameMsg = TheMessageStream->appendMessage( GameMessage::MSG_FRAME_TICK );
 	frameMsg->appendTimestampArgument( getFrame() );
+	EnsureFloatingCheatButton();
 	// GeneralsX @bugfix Android port 08/09/2026 The movie gate that used to live here is GONE.
 	//
 	// It tried to silence the shell map behind the intro movie, first by pausing the world's
