@@ -21,12 +21,20 @@
 // (GXSinglePlayerCheat::menuAvailable). Each button sends MSG_GX_SINGLE_PLAYER_CHEAT; the game logic
 // applies it (GameLogicDispatch.cpp). The popup is built here rather than from a .wnd, in the look of
 // the Options screen beneath it (GXWindowLook), as the Extras popup is.
+//
+// AIO HUB PSM v5 (17/12/2026): a floating "AIO Cheat" button from the shell through every game mode
+// (EnsureFloatingCheatButton, called every frame from GameClient::update). Tapping it opens the
+// "AIO Hub PSM" panel: the three toggles as left/right on/off switches, the rest as buttons, and a
+// small AIO HUB PSM info footer. The panel opens anywhere, but the cheat controls are enabled only
+// in a game against the computer -- never against another human player (the v2 rule, unchanged).
 
 #include "PreRTS.h"
 #include "Common/MessageStream.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Registry.h"
 #include "GameClient/Display.h"
+#include "GameClient/DisplayString.h"
+#include "GameClient/DisplayStringManager.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetStaticText.h"
@@ -36,7 +44,9 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GXWindowLook.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/Mouse.h"
 #include "GameLogic/GXSinglePlayerCheat.h"
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
@@ -80,13 +90,82 @@ namespace
 	GameWindow *s_buttons[kButtons] = {};
 	IRegion2D s_panel = { { 0, 0 }, { 0, 0 } };
 	Color s_dim = GameMakeColor(0, 0, 0, 160);
-	WinDrawData s_frame = { nullptr, GameMakeColor(0, 0, 0, 255), GameMakeColor(255, 190, 1, 255) };
 	// Toggles as the menu shows them: the logic applies a toggle on its next frame, and the game is
 	// paused under Options, so toggles sent on this frame are counted here until the frame advances.
 	// s_pendingToggles is a mask of the toggles flipped an odd number of times this frame:
 	// bit 1 instant build, bit 2 unlimited power, bit 4 god mode.
 	Int s_pendingToggles = 0;
 	UnsignedInt s_pendingFrame = 0;
+	// AIO HUB PSM v5: whether the cheats were usable when the panel opened (controls grey out
+	// in the shell / lobby / a game with another human), and where the title/info lines draw.
+	Bool s_availableAtOpen = FALSE;
+	IRegion2D s_titleRect = { { 0, 0 }, { 0, 0 } };
+	IRegion2D s_noteRect = { { 0, 0 }, { 0, 0 } };
+	IRegion2D s_infoRect = { { 0, 0 }, { 0, 0 } };
+
+	// AIO HUB PSM gold on black.
+	const Color kAioGold = GameMakeColor(255, 190, 1, 255);
+	const Color kAioBlack = GameMakeColor(8, 8, 8, 238);
+	const Color kAioPanel = GameMakeColor(14, 14, 14, 246);
+	const Color kAioRow = GameMakeColor(30, 30, 30, 255);
+	const Color kAioRowOff = GameMakeColor(20, 20, 20, 255);
+	const Color kAioWhite = GameMakeColor(255, 255, 255, 255);
+	const Color kAioGrey = GameMakeColor(150, 150, 150, 255);
+	const Color kAioSwitchOff = GameMakeColor(74, 74, 74, 255);
+
+	GameFont *cheatFont()
+	{
+		if (!TheDisplay)
+			return nullptr;
+		Int size = TheDisplay->getHeight() * 15 / 600;
+		if (size < 10)
+			size = 10;
+		if (size > 42)
+			size = 42;
+		static GameFont *cached = nullptr;
+		static Int cachedSize = 0;
+		if (cached && cachedSize == size)
+			return cached;
+		GameFont *font = nullptr;
+		if (GameWindow *exemplar = GXWindowLook::exemplar("OptionsMenu.wnd:ButtonAccept", GWS_PUSH_BUTTON))
+			font = exemplar->winGetFont();
+		if (!font && TheFontLibrary)
+			font = TheFontLibrary->getFont(AsciiString("Arial"), size, TRUE);
+		if (font)
+		{
+			cached = font;
+			cachedSize = size;
+		}
+		return font;
+	}
+
+	void drawTextAt(Int x, Int y, Int w, Int h, const UnicodeString &text, Color color, Bool centered)
+	{
+		if (!TheDisplay || !TheDisplayStringManager)
+			return;
+		GameFont *font = cheatFont();
+		if (!font)
+			return;
+		DisplayString *ds = TheDisplayStringManager->newDisplayString();
+		if (!ds)
+			return;
+		ds->setFont(font);
+		ds->setText(text);
+		Int textW = 0, textH = 0;
+		ds->getSize(&textW, &textH);
+		const Int tx = centered ? x + (w - textW) / 2 : x + h / 3;
+		const Int ty = y + (h - textH) / 2;
+		ds->draw(tx, ty, color, GameMakeColor(0, 0, 0, 255));
+		TheDisplayStringManager->freeDisplayString(ds);
+	}
+
+	void drawTextIn(GameWindow *window, const UnicodeString &text, Color color, Bool centered)
+	{
+		Int x = 0, y = 0, w = 0, h = 0;
+		window->winGetScreenPosition(&x, &y);
+		window->winGetSize(&w, &h);
+		drawTextAt(x, y, w, h, text, color, centered);
+	}
 
 	Bool instantBuildShown()
 	{
@@ -115,25 +194,95 @@ namespace
 		return on;
 	}
 
-	void setInstantLabel()
+	// v5: the switch rows draw their own state (instantBuildShown/powerShown/godShown, pending
+	// mask included), so there is no label to refresh after a tap.
+	void setInstantLabel() {}
+	void setPowerLabel() {}
+	void setGodLabel() {}
+
+	Bool isToggleCheat(Int cheat)
 	{
-		const CheatTexts &t = cheatTexts();
-		if (GameWindow *button = s_buttons[GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD])
-			GadgetButtonSetText(button, UnicodeString(instantBuildShown() ? t.text[2] : t.text[3]));
+		return cheat == GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD
+			|| cheat == GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER
+			|| cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE;
 	}
 
-	void setPowerLabel()
+	Bool toggleShownOn(Int cheat)
 	{
-		const CheatTexts &t = cheatTexts();
-		if (GameWindow *button = s_buttons[GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER])
-			GadgetButtonSetText(button, UnicodeString(powerShown() ? t.text[8] : t.text[9]));
+		if (cheat == GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD)
+			return instantBuildShown();
+		if (cheat == GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER)
+			return powerShown();
+		return godShown();
 	}
 
-	void setGodLabel()
+	const wchar_t *rowLabel(Int cheat, const CheatTexts &t)
 	{
+		switch (cheat)
+		{
+			case GXSinglePlayerCheat::ADD_CASH: return t.text[1];
+			case GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD: return L"Instant build";
+			case GXSinglePlayerCheat::REVEAL_MAP: return t.text[4];
+			case GXSinglePlayerCheat::ADD_GENERAL_POINT: return t.text[5];
+			case GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER: return L"Unlimited power";
+			case GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES: return t.text[10];
+			case GXSinglePlayerCheat::RESET_SPECIAL_POWERS: return t.text[11];
+			case GXSinglePlayerCheat::TOGGLE_GOD_MODE: return L"God mode";
+			case GXSinglePlayerCheat::PROMOTE_SELECTED: return t.text[14];
+			case GXSinglePlayerCheat::SET_RANK_5: return t.text[15];
+			default: return t.text[6]; // Close
+		}
+	}
+
+	// One panel row: a one-shot button (centred label), or a toggle row (label left, left/right
+	// on/off switch right -- gold with the knob right when on, grey with the knob left when off).
+	void rowDraw(GameWindow *window, WinInstanceData *)
+	{
+		if (!TheDisplay)
+			return;
+		const Int cheat = (Int)(intptr_t)window->winGetUserData();
+		Int x = 0, y = 0, w = 0, h = 0;
+		window->winGetScreenPosition(&x, &y);
+		window->winGetSize(&w, &h);
+		const Bool enabled = TRUE; // buttons are never disabled, in any mode
+		TheDisplay->drawFillRect(x, y, w, h, enabled ? kAioRow : kAioRowOff);
+		TheDisplay->drawOpenRect(x, y, w, h, 1.0f, enabled ? kAioGold : kAioSwitchOff);
 		const CheatTexts &t = cheatTexts();
-		if (GameWindow *button = s_buttons[GXSinglePlayerCheat::TOGGLE_GOD_MODE])
-			GadgetButtonSetText(button, UnicodeString(godShown() ? t.text[12] : t.text[13]));
+		const Color textColor = enabled ? kAioWhite : kAioGrey;
+		if (!isToggleCheat(cheat))
+		{
+			drawTextAt(x, y, w, h, UnicodeString(rowLabel(cheat, t)),
+				cheat == GXSinglePlayerCheat::COUNT ? kAioGold : textColor, TRUE);
+			return;
+		}
+		drawTextAt(x, y, w, h, UnicodeString(rowLabel(cheat, t)), textColor, FALSE);
+		const Bool on = enabled && toggleShownOn(cheat);
+		const Int pillH = h * 62 / 100;
+		const Int pillW = pillH * 2;
+		const Int pillX = x + w - pillW - h / 4;
+		const Int pillY = y + (h - pillH) / 2;
+		TheDisplay->drawFillRect(pillX, pillY, pillW, pillH, on ? kAioGold : kAioSwitchOff);
+		const Int knob = pillH - 4;
+		const Int knobX = on ? pillX + pillW - knob - 2 : pillX + 2;
+		TheDisplay->drawFillRect(knobX, pillY + 2, knob, knob, kAioWhite);
+		drawTextAt(pillX, pillY, pillW, pillH, UnicodeString(on ? L"ON" : L"OFF"),
+			on ? kAioBlack : kAioWhite, TRUE);
+	}
+
+	void floatDraw(GameWindow *window, WinInstanceData *)
+	{
+		if (!TheDisplay)
+			return;
+		Int x = 0, y = 0, w = 0, h = 0;
+		window->winGetScreenPosition(&x, &y);
+		window->winGetSize(&w, &h);
+		TheDisplay->drawFillRect(x, y, w, h, kAioBlack);
+		TheDisplay->drawOpenRect(x, y, w, h, 2.0f, kAioGold);
+		drawTextAt(x, y, w, h, UnicodeString(L"AIO Cheat"), kAioGold, TRUE);
+	}
+
+	void floatContainerDraw(GameWindow *, WinInstanceData *)
+	{
 	}
 
 	void popupDraw(GameWindow *, WinInstanceData *)
@@ -143,11 +292,21 @@ namespace
 		TheDisplay->drawFillRect(0, 0, TheDisplay->getWidth(), TheDisplay->getHeight(), s_dim);
 		const Int x0 = s_panel.lo.x, y0 = s_panel.lo.y;
 		const Int w = s_panel.hi.x - x0, h = s_panel.hi.y - y0;
-		if (s_frame.image)
-			TheDisplay->drawImage(s_frame.image, x0, y0, x0 + w, y0 + h);
-		else if (((s_frame.color >> 24) & 0xFF) != 0)
-			TheDisplay->drawFillRect(x0, y0, w, h, s_frame.color);
-		TheDisplay->drawOpenRect(x0, y0, w, h, 1.0f, s_frame.borderColor);
+		TheDisplay->drawFillRect(x0, y0, w, h, kAioPanel);
+		TheDisplay->drawOpenRect(x0, y0, w, h, 2.0f, kAioGold);
+		// Title, the vs-AI note when the cheats are unusable here, and the AIO info footer.
+		drawTextAt(s_titleRect.lo.x, s_titleRect.lo.y,
+			s_titleRect.hi.x - s_titleRect.lo.x, s_titleRect.hi.y - s_titleRect.lo.y,
+			UnicodeString(L"AIO Hub PSM"), kAioGold, TRUE);
+		if (s_noteRect.hi.y > s_noteRect.lo.y)
+			drawTextAt(s_noteRect.lo.x, s_noteRect.lo.y,
+				s_noteRect.hi.x - s_noteRect.lo.x, s_noteRect.hi.y - s_noteRect.lo.y,
+				UnicodeString(L"Cheats work in a game vs AI"), kAioGrey, TRUE);
+		const Int infoH = (s_infoRect.hi.y - s_infoRect.lo.y) / 2;
+		drawTextAt(s_infoRect.lo.x, s_infoRect.lo.y, s_infoRect.hi.x - s_infoRect.lo.x, infoH,
+			UnicodeString(L"AIO HUB PSM - Premium Service Myanmar"), kAioGold, TRUE);
+		drawTextAt(s_infoRect.lo.x, s_infoRect.lo.y + infoH, s_infoRect.hi.x - s_infoRect.lo.x, infoH,
+			UnicodeString(L"Telegram @aiohubpsmshop - Admin @DoubleT2245"), kAioGrey, TRUE);
 	}
 
 	void sendCheat(Int cheat)
@@ -220,6 +379,64 @@ namespace
 		}
 		return MSG_IGNORED;
 	}
+
+	// Floating button drag state: press-and-drag moves the icon anywhere on screen, a plain
+	// tap opens the panel. Position is kept as permille of the screen so a layout teardown
+	// (or a resolution change) recreates it where the player left it.
+	Int s_floatPermilleX = -1, s_floatPermilleY = -1;
+	Bool s_dragging = FALSE;
+	Bool s_dragMoved = FALSE;
+	Int s_dragStartMouseX = 0, s_dragStartMouseY = 0;
+	Int s_dragStartWinX = 0, s_dragStartWinY = 0;
+	UnsignedInt s_frameTick = 0;
+	UnsignedInt s_lastDragTick = 0;
+
+	WindowMsgHandledType floatSystem(GameWindow *window, UnsignedInt msg, WindowMsgData, WindowMsgData)
+	{
+		if (msg == GGM_LEFT_DRAG && TheMouse && TheDisplay)
+		{
+			const ICoord2D pos = TheMouse->getMouseStatus()->pos;
+			if (!s_dragging)
+			{
+				s_dragging = TRUE;
+				s_dragMoved = FALSE;
+				s_dragStartMouseX = pos.x;
+				s_dragStartMouseY = pos.y;
+				window->winGetScreenPosition(&s_dragStartWinX, &s_dragStartWinY);
+			}
+			const Int dx = pos.x - s_dragStartMouseX;
+			const Int dy = pos.y - s_dragStartMouseY;
+			const Int threshold = TheDisplay->getHeight() * 10 / 600;
+			if (dx > threshold || dx < -threshold || dy > threshold || dy < -threshold)
+				s_dragMoved = TRUE;
+			if (s_dragMoved)
+			{
+				Int w = 0, h = 0;
+				window->winGetSize(&w, &h);
+				Int nx = s_dragStartWinX + dx;
+				Int ny = s_dragStartWinY + dy;
+				if (nx < 0) nx = 0;
+				if (ny < 0) ny = 0;
+				if (nx > TheDisplay->getWidth() - w) nx = TheDisplay->getWidth() - w;
+				if (ny > TheDisplay->getHeight() - h) ny = TheDisplay->getHeight() - h;
+				window->winSetPosition(nx, ny);
+				s_floatPermilleX = TheDisplay->getWidth() ? nx * 1000 / TheDisplay->getWidth() : 0;
+				s_floatPermilleY = TheDisplay->getHeight() ? ny * 1000 / TheDisplay->getHeight() : 0;
+			}
+			s_lastDragTick = s_frameTick;
+			return MSG_HANDLED;
+		}
+		if (msg == GBM_SELECTED)
+		{
+			const Bool wasDrag = s_dragMoved;
+			s_dragging = FALSE;
+			s_dragMoved = FALSE;
+			if (!wasDrag)
+				OpenCheatMenu();
+			return MSG_HANDLED;
+		}
+		return MSG_IGNORED;
+	}
 }
 
 UnicodeString CheatMenuButtonLabel()
@@ -253,20 +470,14 @@ void CloseCheatMenu()
 
 void OpenCheatMenu()
 {
-	if (s_popup || !TheWindowManager || !TheDisplay || !CheatMenuAvailable())
+	if (s_popup || !TheWindowManager || !TheDisplay)
 		return;
 	const Int width = TheDisplay->getWidth(), height = TheDisplay->getHeight();
+	s_availableAtOpen = CheatMenuAvailable();
 
-	// The look of the Options screen: its dimming, a section box, its Accept button and title.
+	// The dimming of the Options screen when it is up, plain dark otherwise.
 	if (GameWindow *options = GXWindowLook::optionsRoot())
 		s_dim = options->winGetInstanceData()->m_enabledDrawData[0].color;
-	GameWindow *frame = GXWindowLook::exemplar("OptionsMenu.wnd:VideoParent", 0);
-	if (!frame)
-		frame = GXWindowLook::exemplar("OptionsMenu.wnd:AudioParent", 0);
-	if (frame)
-		s_frame = frame->winGetInstanceData()->m_enabledDrawData[0];
-	GameWindow *buttonLook = GXWindowLook::exemplar("OptionsMenu.wnd:ButtonAccept", GWS_PUSH_BUTTON);
-	GameWindow *titleLook = GXWindowLook::byLabel(GXWindowLook::optionsRoot(), "GUI:Options");
 
 	WinInstanceData inst;
 	inst.init();
@@ -276,40 +487,55 @@ void OpenCheatMenu()
 		return;
 	s_popup->winSetDrawFunc(popupDraw);
 
-	// One column in the middle of the screen: the title, the cheats, a gap, Close.
-	const Int rowH = height * 34 / 600, gap = height * 10 / 600, margin = height * 14 / 600;
-	const Int colW = width * 300 / 800;
-	const Int rows = 1 + kButtons;
-	const Int panelH = margin * 2 + rows * rowH + (rows - 1) * gap + gap;
+	// One column in the middle: title, (note), the three switches, the one-shot cheats,
+	// the AIO info footer, a gap, Close.
+	static const Int kRowOrder[] = {
+		GXSinglePlayerCheat::TOGGLE_INSTANT_BUILD,
+		GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER,
+		GXSinglePlayerCheat::TOGGLE_GOD_MODE,
+		GXSinglePlayerCheat::ADD_CASH,
+		GXSinglePlayerCheat::REVEAL_MAP,
+		GXSinglePlayerCheat::ADD_GENERAL_POINT,
+		GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES,
+		GXSinglePlayerCheat::RESET_SPECIAL_POWERS,
+		GXSinglePlayerCheat::PROMOTE_SELECTED,
+		GXSinglePlayerCheat::SET_RANK_5,
+	};
+	const Int rowCount = (Int)(sizeof(kRowOrder) / sizeof(kRowOrder[0]));
+	const Int rowH = height * 30 / 600, gap = height * 6 / 600, margin = height * 16 / 600;
+	const Int colW = width * 360 / 800;
+	const Int noteH = s_availableAtOpen ? 0 : rowH * 4 / 5 + gap;
+	const Int infoH = rowH * 7 / 5;
+	const Int panelH = margin * 2 + rowH + gap + noteH
+		+ rowCount * (rowH + gap) + infoH + gap + gap + rowH;
 	const Int x0 = (width - colW) / 2, y0 = (height - panelH) / 2;
 	s_panel.lo.x = x0 - margin; s_panel.lo.y = y0;
 	s_panel.hi.x = x0 + colW + margin; s_panel.hi.y = y0 + panelH;
-	const CheatTexts &t = cheatTexts();
-	GameFont *font = buttonLook ? buttonLook->winGetFont() : nullptr;
+	GameFont *font = cheatFont();
 
 	Int y = y0 + margin;
-	{
-		WinInstanceData titleInst;
-		TextData textData;
-		titleInst.init();
-		memset(&textData, 0, sizeof(textData));
-		textData.centered = TRUE;
-		textData.centeredVertically = TRUE;
-		titleInst.m_style = GWS_STATIC_TEXT;
-		GameWindow *title = TheWindowManager->gogoGadgetStaticText(s_popup, WIN_STATUS_ENABLED, x0, y, colW, rowH,
-			&titleInst, &textData, font, FALSE);
-		if (title)
-		{
-			GXWindowLook::copy(title, titleLook, FALSE);
-			GXWindowLook::copyFont(title, titleLook);
-			GadgetStaticTextSetText(title, UnicodeString(t.text[0]));
-		}
-	}
+	s_titleRect.lo.x = x0; s_titleRect.lo.y = y;
+	s_titleRect.hi.x = x0 + colW; s_titleRect.hi.y = y + rowH;
 	y += rowH + gap;
-	for (Int i = 0; i < kButtons; ++i)
+	if (noteH > 0)
 	{
-		if (i == GXSinglePlayerCheat::COUNT)
-			y += gap;
+		s_noteRect.lo.x = x0; s_noteRect.lo.y = y;
+		s_noteRect.hi.x = x0 + colW; s_noteRect.hi.y = y + noteH - gap;
+		y += noteH;
+	}
+	else
+	{
+		s_noteRect.lo.y = s_noteRect.hi.y = 0;
+	}
+	for (Int r = 0; r < rowCount + 1; ++r)
+	{
+		const Int cheat = r < rowCount ? kRowOrder[r] : GXSinglePlayerCheat::COUNT;
+		if (cheat == GXSinglePlayerCheat::COUNT)
+		{
+			s_infoRect.lo.x = x0; s_infoRect.lo.y = y;
+			s_infoRect.hi.x = x0 + colW; s_infoRect.hi.y = y + infoH;
+			y += infoH + gap + gap;
+		}
 		WinInstanceData buttonInst;
 		buttonInst.init();
 		buttonInst.m_style = GWS_PUSH_BUTTON | GWS_MOUSE_TRACK;
@@ -317,23 +543,12 @@ void OpenCheatMenu()
 			&buttonInst, font, FALSE);
 		if (button)
 		{
-			GXWindowLook::copy(button, buttonLook, TRUE);
-			const wchar_t *label = i == GXSinglePlayerCheat::ADD_CASH ? t.text[1]
-				: i == GXSinglePlayerCheat::REVEAL_MAP ? t.text[4]
-				: i == GXSinglePlayerCheat::ADD_GENERAL_POINT ? t.text[5]
-				: i == GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES ? t.text[10]
-				: i == GXSinglePlayerCheat::RESET_SPECIAL_POWERS ? t.text[11]
-				: i == GXSinglePlayerCheat::PROMOTE_SELECTED ? t.text[14]
-				: i == GXSinglePlayerCheat::SET_RANK_5 ? t.text[15]
-				: i == GXSinglePlayerCheat::COUNT ? t.text[6] : L"";
-			GadgetButtonSetText(button, UnicodeString(label));
+			button->winSetUserData((void *)(intptr_t)cheat);
+			button->winSetDrawFunc(rowDraw);
 		}
-		s_buttons[i] = button;
+		s_buttons[cheat] = button;
 		y += rowH + gap;
 	}
-	setInstantLabel();
-	setPowerLabel();
-	setGodLabel();
 
 	s_hiddenOptions = GXWindowLook::optionsRoot();
 	if (s_hiddenOptions && !s_hiddenOptions->winIsHidden())
@@ -343,5 +558,62 @@ void OpenCheatMenu()
 	s_popup->winBringToTop();
 	TheWindowManager->winSetModal(s_popup);
 	TheWindowManager->winSetFocus(s_popup);
-	fprintf(stderr, "[GX-CHEAT] menu opened\n");
+	fprintf(stderr, "[GX-CHEAT] menu opened (available=%d)\n", (Int)s_availableAtOpen);
+}
+
+// AIO HUB PSM v5: the floating "AIO Cheat" button, top-right, from the shell through every
+// game mode. Called every frame from GameClient::update; found by id each time, so a layout
+// teardown that destroys it just means it is recreated next frame. Hidden while the panel is
+// open (closing the panel brings the icon back) and while a movie plays.
+void EnsureFloatingCheatButton()
+{
+	if (!TheWindowManager || !TheDisplay || !TheNameKeyGenerator)
+		return;
+	++s_frameTick;
+	// A drag released off the icon never sends GBM_SELECTED; forget it shortly after the
+	// last drag movement so the next plain tap still opens the panel.
+	if (s_dragMoved && s_frameTick - s_lastDragTick > 20)
+	{
+		s_dragging = FALSE;
+		s_dragMoved = FALSE;
+	}
+	const NameKeyType id = TheNameKeyGenerator->nameToKey("AIOCheatFloatingButton");
+	GameWindow *root = TheWindowManager->winGetWindowFromId(nullptr, id);
+	const Bool show = !s_popup && !TheDisplay->isMoviePlaying();
+	if (!root)
+	{
+		if (!show)
+			return;
+		const Int width = TheDisplay->getWidth(), height = TheDisplay->getHeight();
+		const Int w = width * 124 / 800, h = height * 38 / 600;
+		Int x = width - w - width * 12 / 800, y = height * 12 / 600;
+		if (s_floatPermilleX >= 0 && s_floatPermilleY >= 0)
+		{
+			x = s_floatPermilleX * width / 1000;
+			y = s_floatPermilleY * height / 1000;
+			if (x > width - w) x = width - w;
+			if (y > height - h) y = height - h;
+			if (x < 0) x = 0;
+			if (y < 0) y = 0;
+		}
+		WinInstanceData inst;
+		inst.init();
+		inst.m_style = GWS_USER_WINDOW;
+		root = TheWindowManager->winCreate(nullptr, WIN_STATUS_ENABLED, x, y, w, h, floatSystem, &inst);
+		if (!root)
+			return;
+		root->winSetWindowId(id);
+		root->winSetDrawFunc(floatContainerDraw);
+		WinInstanceData buttonInst;
+		buttonInst.init();
+		buttonInst.m_style = GWS_PUSH_BUTTON | GWS_MOUSE_TRACK;
+		GameWindow *button = TheWindowManager->gogoGadgetPushButton(root, WIN_STATUS_ENABLED, 0, 0, w, h,
+			&buttonInst, cheatFont(), FALSE);
+		if (button)
+			button->winSetDrawFunc(floatDraw);
+		fprintf(stderr, "[GX-CHEAT] floating button created\n");
+	}
+	root->winHide(!show);
+	if (show)
+		root->winBringToTop();
 }
