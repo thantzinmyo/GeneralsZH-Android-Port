@@ -244,7 +244,7 @@ namespace
 		Int x = 0, y = 0, w = 0, h = 0;
 		window->winGetScreenPosition(&x, &y);
 		window->winGetSize(&w, &h);
-		const Bool enabled = s_availableAtOpen || cheat == GXSinglePlayerCheat::COUNT;
+		const Bool enabled = TRUE; // buttons are never disabled, in any mode
 		TheDisplay->drawFillRect(x, y, w, h, enabled ? kAioRow : kAioRowOff);
 		TheDisplay->drawOpenRect(x, y, w, h, 1.0f, enabled ? kAioGold : kAioSwitchOff);
 		const CheatTexts &t = cheatTexts();
@@ -545,8 +545,6 @@ void OpenCheatMenu()
 		{
 			button->winSetUserData((void *)(intptr_t)cheat);
 			button->winSetDrawFunc(rowDraw);
-			if (!s_availableAtOpen && cheat != GXSinglePlayerCheat::COUNT)
-				button->winEnable(FALSE);
 		}
 		s_buttons[cheat] = button;
 		y += rowH + gap;
