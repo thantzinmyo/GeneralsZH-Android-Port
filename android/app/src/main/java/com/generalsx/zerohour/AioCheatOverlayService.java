@@ -78,7 +78,10 @@ public class AioCheatOverlayService extends Service {
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         float density = getResources().getDisplayMetrics().density;
-        int size = Math.round(68 * density);
+        int sizeDp = getSharedPreferences("generalszh_setup", MODE_PRIVATE)
+            .getInt("aio_cheat_icon_size", 68);
+        sizeDp = Math.max(44, Math.min(110, sizeDp));
+        int size = Math.round(sizeDp * density);
 
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
@@ -88,7 +91,7 @@ public class AioCheatOverlayService extends Service {
         icon = new TextView(this);
         icon.setText("AIO\nCheat");
         icon.setTextColor(Color.rgb(255, 190, 1));
-        icon.setTextSize(13);
+        icon.setTextSize(Math.max(9, sizeDp * 13 / 68));
         icon.setTypeface(Typeface.DEFAULT_BOLD);
         icon.setGravity(Gravity.CENTER);
         icon.setBackground(bg);
