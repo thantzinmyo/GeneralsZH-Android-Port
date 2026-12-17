@@ -224,7 +224,51 @@ public class SetupActivity extends Activity {
             buildFallbackUi(t);
         }
         moveOffVulkanOnce();
-        maybeShowSupportPopup();
+        // AIO HUB PSM: ask for the app's permissions right at entry -- storage
+        // ("All files access") first, then the battery-optimization exemption
+        // once storage is granted (onResume below). Once per process, so
+        // returning here or recreating for a language change does not re-nag.
+        if (!maybeRequestEntryPermissions()) {
+            maybeShowSupportPopup();
+        }
+    }
+
+    private static boolean entryPermissionsAsked;
+    private static boolean entryBatteryAsked;
+
+    /** True when a permission request was launched (the support popup waits for next entry). */
+    private boolean maybeRequestEntryPermissions() {
+        if (entryPermissionsAsked) {
+            return false;
+        }
+        entryPermissionsAsked = true;
+        if (!hasStorageAccess(this)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Toast.makeText(this, R.string.setup_toast_grant_all_files, Toast.LENGTH_LONG).show();
+            }
+            requestStorageAccess(this);
+            return true;
+        }
+        return maybeRequestBatteryExemption();
+    }
+
+    private boolean maybeRequestBatteryExemption() {
+        if (entryBatteryAsked) {
+            return false;
+        }
+        entryBatteryAsked = true;
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            return false;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:" + getPackageName())));
+            return true;
+        } catch (Exception e) {
+            // Some OEMs don't support this action; never block entry on it.
+            return false;
+        }
     }
 
     @Override
@@ -297,6 +341,11 @@ public class SetupActivity extends Activity {
         loadDxvkConfigIntoEditor();
         refreshDiagnosticsSwitches();
         refreshUpdatesStatus();
+        // AIO HUB PSM: storage was just granted on the system page -- now ask
+        // for the battery-optimization exemption (once per process).
+        if (entryPermissionsAsked && !entryBatteryAsked && hasStorageAccess(this)) {
+            maybeRequestBatteryExemption();
+        }
         // Once per process, not on every return to this screen.
         if (!sAutoUpdateCheckedThisProcess && UpdateManager.isAutoCheckEnabled(this)) {
             sAutoUpdateCheckedThisProcess = true;
@@ -574,6 +623,16 @@ public class SetupActivity extends Activity {
         // bury under settings most players never touch.
         buildGeneralsOnlineSection(page);
         buildUpdatesSection(page);
+
+        // AIO HUB PSM info card.
+        LinearLayout aio = UiKit.card(page);
+        UiKit.sectionHeader(aio, R.drawable.ic_gzh_info, "AIO HUB PSM", false);
+        UiKit.supporting(aio,
+            "Premium Service Myanmar — VPN • Streaming • Software • Subscription • Support");
+        UiKit.body(aio,
+            "Telegram Channel: @aiohubpsmshop\n"
+                + "Support Group: @aiohubsupport\n"
+                + "Admin: @DoubleT2245");
     }
 
     // GeneralsX @feature Android port 18/10/2026 PLAN-030: where each game takes what its own folder
