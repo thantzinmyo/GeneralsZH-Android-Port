@@ -235,6 +235,7 @@ public class SetupActivity extends Activity {
 
     private static boolean entryPermissionsAsked;
     private static boolean entryBatteryAsked;
+    private static boolean entryOverlayAsked;
 
     /** True when a permission request was launched (the support popup waits for next entry). */
     private boolean maybeRequestEntryPermissions() {
@@ -259,7 +260,7 @@ public class SetupActivity extends Activity {
         entryBatteryAsked = true;
         android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
         if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
-            return false;
+            return maybeRequestOverlayPermission();
         }
         try {
             startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
@@ -269,6 +270,20 @@ public class SetupActivity extends Activity {
             // Some OEMs don't support this action; never block entry on it.
             return false;
         }
+    }
+
+    /** AIO HUB PSM: the floating icon's overlay permission, last in the entry chain. */
+    private boolean maybeRequestOverlayPermission() {
+        if (entryOverlayAsked) {
+            return false;
+        }
+        entryOverlayAsked = true;
+        if (!aioCheatFloatingOn() || AioCheatOverlayService.canDraw(this)) {
+            maybeStartAioCheatOverlay();
+            return false;
+        }
+        requestOverlayPermission();
+        return true;
     }
 
     @Override
@@ -345,7 +360,10 @@ public class SetupActivity extends Activity {
         // for the battery-optimization exemption (once per process).
         if (entryPermissionsAsked && !entryBatteryAsked && hasStorageAccess(this)) {
             maybeRequestBatteryExemption();
+        } else if (entryPermissionsAsked && entryBatteryAsked && !entryOverlayAsked) {
+            maybeRequestOverlayPermission();
         }
+        maybeStartAioCheatOverlay();
         // Once per process, not on every return to this screen.
         if (!sAutoUpdateCheckedThisProcess && UpdateManager.isAutoCheckEnabled(this)) {
             sAutoUpdateCheckedThisProcess = true;
@@ -639,56 +657,62 @@ public class SetupActivity extends Activity {
         buildUpdatesSection(page);
     }
 
-    // AIO HUB PSM: the floating AIO Cheat menu -- what it is, its on/off switch, and its
-    // permission note. The switch writes a marker into both games' user-data folders; the
-    // engine checks it once a second (CheatMenu.cpp, GENERALSX_USERDATA_DIR).
+    // AIO HUB PSM: the floating AIO Cheat overlay icon -- what it is, its permission, and
+    // its on/off switch (AioCheatOverlayService; a tap toggles the in-game cheat panel).
     private static final String PREF_AIO_CHEAT_FLOATING = "aio_cheat_floating";
-    private static final String AIO_CHEAT_OFF_MARKER = "aio_cheat_floating_off";
+
+    private boolean aioCheatFloatingOn() {
+        return getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(PREF_AIO_CHEAT_FLOATING, true);
+    }
 
     private void buildAioCheatSection(LinearLayout page) {
         LinearLayout cheat = UiKit.card(page);
         UiKit.sectionHeader(cheat, R.drawable.ic_gzh_info, "AIO Cheat Menu", false);
         UiKit.supporting(cheat,
-            "Floating AIO Cheat icon in every mode — drag it anywhere, tap to open the "
-                + "AIO Hub PSM panel. On/off switches: Instant build, Unlimited power, "
+            "Floating AIO Cheat overlay icon over the game — drag it anywhere, tap to open "
+                + "the AIO Hub PSM panel. On/off switches: Instant build, Unlimited power, "
                 + "God mode, No CD, Reveal map, Unlock sciences, Promote to Heroic, "
                 + "Rank 5 stars. Cheats work in a game vs AI.");
+        boolean permission = AioCheatOverlayService.canDraw(this);
+        UiKit.body(cheat, permission
+            ? "Overlay permission: allowed."
+            : "Overlay permission: not allowed yet — the icon needs \"Display over other apps\".");
+        if (!permission) {
+            UiKit.button(cheat, UiKit.BTN_TONAL, R.drawable.ic_gzh_info,
+                "Allow overlay permission", this::requestOverlayPermission);
+        }
         SwitchCompat floating = UiKit.switchRow(cheat,
-            "Floating icon", "Show the round AIO Cheat icon in the game.");
-        boolean on = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getBoolean(PREF_AIO_CHEAT_FLOATING, true);
-        floating.setChecked(on);
-        writeAioCheatMarker(on);
+            "Floating icon", "Show the round AIO Cheat overlay icon.");
+        floating.setChecked(aioCheatFloatingOn());
         floating.setOnCheckedChangeListener((button, checked) -> {
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                 .putBoolean(PREF_AIO_CHEAT_FLOATING, checked).apply();
-            writeAioCheatMarker(checked);
+            if (checked) {
+                if (AioCheatOverlayService.canDraw(this)) {
+                    AioCheatOverlayService.start(this);
+                } else {
+                    requestOverlayPermission();
+                }
+            } else {
+                AioCheatOverlayService.stop(this);
+            }
         });
-        UiKit.body(cheat,
-            "Floating icon permission: not needed — the icon works inside the game, "
-                + "not over other apps. App permissions (All files access, battery) "
-                + "are asked when the app first opens.");
     }
 
-    private void writeAioCheatMarker(boolean floatingOn) {
-        File[] dirs = new File[] {
-            new File(Environment.getExternalStorageDirectory(),
-                "Generals/Command and Conquer Generals Data"),
-            DataPackInstaller.userDataDir()
-        };
-        for (File dir : dirs) {
-            try {
-                File marker = new File(dir, AIO_CHEAT_OFF_MARKER);
-                if (floatingOn) {
-                    marker.delete();
-                } else {
-                    dir.mkdirs();
-                    if (!marker.isFile()) {
-                        new java.io.FileOutputStream(marker).close();
-                    }
-                }
-            } catch (Exception ignored) {
-            }
+    private void requestOverlayPermission() {
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Start the overlay icon when it is switched on and permission is granted. */
+    private void maybeStartAioCheatOverlay() {
+        if (aioCheatFloatingOn() && AioCheatOverlayService.canDraw(this)
+            && !AioCheatOverlayService.isRunning()) {
+            AioCheatOverlayService.start(this);
         }
     }
 
